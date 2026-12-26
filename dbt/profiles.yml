@@ -1,0 +1,8 @@
+multi_touch:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      # The Makefile sets an absolute path; the default is relative to where dbt runs.
+      path: "{{ env_var('MTA_DUCKDB_PATH', 'data/warehouse.duckdb') }}"
+      threads: 4

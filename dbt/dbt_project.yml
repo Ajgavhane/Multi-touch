@@ -1,0 +1,21 @@
+name: multi_touch
+version: "0.1.0"
+config-version: 2
+profile: multi_touch
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+log-path: logs
+clean-targets: [target, dbt_packages]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Active source adapter: synthetic | salesforce | hubspot.
+  source_system: synthetic
+  # Set by the Makefile from `mta rules-hash`; stamped on every mart row.
+  rules_version: unset
