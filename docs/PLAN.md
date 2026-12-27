@@ -111,7 +111,7 @@ The active source is a dbt var: `dbt build --vars '{source_system: salesforce}'`
 
 ## Canonical data contract
 
-Six tables form the contract. Every source’s staging models must output exactly these columns and types; dbt schema tests enforce it. All timestamps are UTC and all money is USD.
+Seven tables form the contract (six in the original draft; `canon_leads` was added in phase 1). Every source’s staging models must output exactly these columns and types; dbt schema tests enforce it. All timestamps are UTC and all money is USD.
 
 ```sql
 CREATE TABLE canon_accounts (
@@ -142,13 +142,23 @@ CREATE TABLE canon_campaigns (
     source_system     VARCHAR NOT NULL
 );
 
+CREATE TABLE canon_leads (                   -- added in phase 1; empty for CRMs without leads
+    lead_id           VARCHAR PRIMARY KEY,
+    email             VARCHAR,               -- lower-cased
+    converted_contact_id VARCHAR,            -- set when the lead was converted
+    created_at        TIMESTAMP,
+    source_system     VARCHAR NOT NULL
+);
+
 CREATE TABLE canon_touches (
     touch_id          VARCHAR PRIMARY KEY,
-    contact_id        VARCHAR NOT NULL,
+    contact_id        VARCHAR,               -- exactly one of contact_id / lead_id is set
+    lead_id           VARCHAR,               -- re-keyed to a contact in int_touches_flagged (R2)
     campaign_id       VARCHAR,               -- NULL for touches without a campaign (organic form fill)
     channel           VARCHAR NOT NULL,
     touch_event       VARCHAR NOT NULL,      -- 'attended' | 'replied' | 'clicked' | 'form_submit' | 'meeting_held' | ...
     touch_at          TIMESTAMP NOT NULL,
+    sent_at           TIMESTAMP,             -- send time of the email a click/reply answers (scanner rule)
     utm_source        VARCHAR,
     utm_medium        VARCHAR,
     utm_campaign      VARCHAR,
@@ -170,11 +180,19 @@ CREATE TABLE canon_opportunities (
 CREATE TABLE canon_opp_contacts (
     opp_id            VARCHAR NOT NULL,
     contact_id        VARCHAR NOT NULL,
-    match_method      VARCHAR NOT NULL,      -- 'contact_role' | 'association' | 'account_fallback'
+    match_method      VARCHAR NOT NULL,      -- always 'contact_role' here; int_opp_contacts adds 'association' | 'account_fallback'
     is_primary        BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (opp_id, contact_id)
 );
 ```
+
+Contract notes (phase 1):
+
+- Seven tables, not six: `canon_leads` was added, and `canon_touches` gained `lead_id` and `sent_at`, so lead resolution (R2) and the scanner rule (R1) run once, source-agnostically, in the intermediate layer.
+- Contracts are enforced with dbt model contracts (`contract: {enforced: true}`): a staging model with a missing, extra or mistyped column fails the build.
+- Staging models derive `channel` from `seeds/channel_map.csv` with the shared macros `channel_map()` and `touch_channel()`; generator CSVs carry no channel column.
+- `canon_opp_contacts` holds only the links the source states. R2 precedence is applied in `int_opp_contacts`.
+- Rules reach dbt as one var: `mta dbt-vars` validates `config/attribution_rules.yml` and emits `{source_system, rules_version, rules}`; SQL reads values with the `rule('a.b')` macro.
 
 **Output tables (marts)**
 
@@ -183,7 +201,7 @@ CREATE TABLE canon_opp_contacts (
 | `fct_attribution` | one row per opp × touch × model | opp\_id, touch\_id, model, credit\_share, credit\_usd, rules\_version |
 | `agg_channel_credit` | channel × model × close month | channel, model, month, credit\_usd, deals\_touched, cost\_usd, roi |
 | `agg_campaign_credit` | campaign × model | campaign\_id, model, credit\_usd, pipeline\_usd |
-| `dq_attribution_health` | one row per run | won\_opps, won\_usd, pct\_opps\_zero\_touch, pct\_credit\_account\_fallback, pct\_touches\_unmapped\_channel, pct\_leads\_unconverted |
+| `dq_attribution_health` | one row per run | won\_opps, won\_usd, pct\_opps\_zero\_touch, pct\_won\_opps\_account\_fallback, pct\_won\_opps\_association, pct\_touches\_unmapped\_channel, pct\_leads\_unconverted, pct\_touches\_duplicate, pct\_touches\_internal, pct\_touches\_excluded\_event, pct\_touches\_scanner\_click; pct\_credit\_account\_fallback added in phase 2. All pct\_\* are 0–1 fractions. |
 
 `rules_version` is the first 12 hex characters of a SHA-256 over the parsed, key-sorted `config/attribution_rules.yml` (so formatting and key order do not change it; `mta rules-hash` prints it), so any result can be traced to the exact rules that produced it.
 
@@ -224,7 +242,7 @@ A touch qualifies for an opportunity if `opp.created_at − lookback_days ≤ to
 
 ### R4. Deduplication
 
-1. Same contact, same channel, same campaign within 24 hours → one touch (the earliest). Touches with `campaign_id` NULL are grouped by (contact, channel) instead.
+1. Same contact, same channel, same campaign within 24 hours → one touch (the earliest). Touches with `campaign_id` NULL are grouped by (contact, channel) instead. Implementation: consecutive touches in a group less than `same_campaign_hours` apart form one cluster, and only the cluster's earliest touch is kept.
 2. Each (contact, campaign) pair counts at most once per opportunity window, so a 6-email nurture is one touch, not six; the earliest qualifying touches are kept. For touches with `campaign_id` NULL the pair is (contact, channel). Configurable via `max_touches_per_contact_campaign`.
 3. Ties on `touch_at` break by `touch_id` ascending, so every run is deterministic.
 
@@ -371,7 +389,7 @@ The generator produces a seeded, reproducible B2B dataset with a known ground tr
 
 **Planted ground truth**
 
-- Each channel has a `lift` parameter (for example webinar 1.6, paid\_ad 1.1, cold\_email 1.3) that multiplies an opportunity’s base win probability when any of its contacts has that channel in the window.
+- Each channel has a `lift` parameter (for example webinar 1.6, paid\_ad 1.1, cold\_email 1.3) that multiplies an opportunity’s odds of winning when its buying committee is exposed to that channel in the window: logit(p) = intercept + Σ ln(lift_c) · exposed_c, with the intercept solved so the mean win probability equals `base_win_rate`. Each deal is exposed to a random subset of channels (`channel_exposure`), so exposure varies between deals. (Multiplying the probability directly pushes most multi-channel deals past 1.)
 - Win/loss is drawn after touches are generated, so causality runs touches → outcome.
 - The generator writes `ground_truth.json` with the lifts. A pytest asserts that the Markov channel ranking matches the planted lift ranking for the top 3 channels. That test runs on a separate fixed-seed dataset of 3,000 opportunities (`ground_truth_check.opportunities` in `generator.yml`), because ~60 won deals in the demo dataset cannot separate lifts of 1.6, 1.3 and 1.1 reliably.
 
@@ -463,7 +481,7 @@ Eight phases run in order, and each one ends at a gate that must pass before the
 | Phase | Scope | Gate to pass before the next phase |
 | --- | --- | --- |
 | 0 · Scaffold | repo tree, Makefile, CI, dbt-duckdb, config files | `make test` passes in GitHub Actions |
-| 1 · Synthetic data + canonical layer | generator, staging/synthetic, canon_*, int_touches_clean | contract tests pass; every planted DQ problem shows in dq_attribution_health |
+| 1 · Synthetic data + canonical layer | generator, staging/synthetic, canon_*, int_touches_flagged/clean, int_opp_contacts, int_touch_to_opp | contract tests pass; every planted DQ problem shows in dq_attribution_health |
 | 2 · Rule-based models | 6 models as macros, fct_attribution, agg tables | credit reconciles to 0.01; golden fixture matches exactly |
 | 3 · Dashboard (first public demo) | Evidence: model comparison, campaign view, DQ page | `make demo` under 10 min; site on GitHub Pages |
 | 4 · Salesforce adapter | seed-crm, dlt extract, staging/salesforce | won revenue matches the synthetic run; raw schema recorded in docs/ |

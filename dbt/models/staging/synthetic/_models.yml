@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_synthetic__accounts
+    description: Thin cast of raw_synthetic.accounts; domain normalised.
+  - name: stg_synthetic__contacts
+    description: Thin cast of raw_synthetic.contacts; email lower-cased.
+  - name: stg_synthetic__leads
+    description: Thin cast of raw_synthetic.leads.
+  - name: stg_synthetic__campaigns
+    description: Campaigns with channel mapped from source_type through seeds/channel_map.csv.
+  - name: stg_synthetic__touches
+    description: Touches with channel derived from campaign or UTM medium (macro touch_channel).
+  - name: stg_synthetic__opportunities
+    description: Thin cast of raw_synthetic.opportunities.
+  - name: stg_synthetic__opp_contacts
+    description: Contact roles from the source (match_method = contact_role).

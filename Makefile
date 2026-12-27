@@ -10,10 +10,11 @@ export MTA_DUCKDB_PATH ?= $(CURDIR)/data/warehouse.duckdb
 
 DBT := $(UV) run dbt
 DBT_DIRS := --project-dir dbt --profiles-dir dbt
-# rules_version is quoted so a hash like "123e45..." is not read as a number.
-DBT_VARS = --vars "{source_system: $(SOURCE_SYSTEM), rules_version: '$$($(UV) run mta rules-hash)'}"
+SYNTHETIC_DIR := data/synthetic
+# Source system, rules_version and the full validated rules file, as one JSON object.
+DBT_VARS = --vars "$$($(UV) run mta dbt-vars --source-system $(SOURCE_SYSTEM))"
 
-.PHONY: help install lint format pytest dbt-parse test build clean
+.PHONY: help install lint format pytest dbt-parse test generate load demo-data build clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -37,6 +38,14 @@ dbt-parse: ## Validate the rules file and parse the dbt project
 	$(DBT) parse $(DBT_DIRS) $(DBT_VARS)
 
 test: lint pytest dbt-parse ## Everything CI runs
+
+generate: ## Write the synthetic dataset to data/synthetic
+	$(UV) run mta generate --out $(SYNTHETIC_DIR)
+
+load: ## Load data/synthetic into the warehouse's raw_synthetic schema
+	$(UV) run mta load --input $(SYNTHETIC_DIR) --warehouse $(MTA_DUCKDB_PATH)
+
+demo-data: generate load ## generate + load
 
 build: ## dbt build (seeds, models, tests) for SOURCE_SYSTEM
 	mkdir -p data

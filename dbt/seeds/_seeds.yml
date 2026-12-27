@@ -1,0 +1,34 @@
+version: 2
+
+seeds:
+  - name: channel_map
+    description: >
+      Raw campaign type or UTM medium -> canonical channel. source_system '*' applies to every
+      source; a row for a specific source_system overrides it. Matching is case-insensitive.
+    config:
+      column_types: {source_system: varchar, match_field: varchar, match_value: varchar, channel: varchar}
+    columns:
+      - name: match_field
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [campaign_type, utm_medium]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [paid_ad, webinar, cold_email, event, content, organic, referral_partner, sales_outreach]
+  - name: internal_domains
+    description: Email domains of employees and test accounts; their contacts never count (R6).
+    config:
+      column_types: {domain: varchar}
+    columns:
+      - name: domain
+        data_tests: [unique, not_null]
+  - name: campaign_costs
+    description: Optional spend per campaign; overrides the source's cost when present.
+    config:
+      column_types: {campaign_id: varchar, cost_usd: double}
+    columns:
+      - name: campaign_id
+        data_tests: [unique]
