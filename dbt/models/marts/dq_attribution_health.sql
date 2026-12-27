@@ -1,5 +1,6 @@
 -- One row per run: data-quality health of the attribution inputs. Every pct_* is a 0-1 fraction.
--- pct_credit_account_fallback (share of credit) arrives with fct_attribution in Phase 2.
+-- Credit metrics use the linear model; the share of credit on fallback deals is the same in
+-- every rule-based model.
 with flagged as (
     select * from {{ ref('int_touches_flagged') }}
 ),
@@ -25,6 +26,16 @@ won_methods as (
     inner join won as w on w.opp_id = oc.opp_id
 ),
 
+credit as (
+    select
+        sum(credit_usd) filter (
+            where match_method = 'account_fallback' and touch_id <> 'unattributed'
+        ) as credit_account_fallback,
+        sum(credit_usd) filter (where touch_id = 'unattributed') as credit_unattributed
+    from {{ ref('fct_attribution') }}
+    where is_won and model = 'linear'
+),
+
 leads as (
     select lead_id, bool_or(is_unresolved_person) as is_dropped
     from flagged
@@ -48,7 +59,9 @@ counts as (
         (select count(*) from clean) as touches_clean,
         (select count(*) filter (where channel = 'unmapped') from clean) as touches_unmapped,
         (select count(*) from leads) as leads_touched,
-        (select count(*) filter (where is_dropped) from leads) as leads_dropped
+        (select count(*) filter (where is_dropped) from leads) as leads_dropped,
+        (select coalesce(credit_account_fallback, 0) from credit) as credit_account_fallback,
+        (select coalesce(credit_unattributed, 0) from credit) as credit_unattributed
 )
 
 select
@@ -60,6 +73,8 @@ select
     touches_raw,
     touches_clean,
     {{ safe_ratio('won_zero_touch', 'won_opps') }} as pct_opps_zero_touch,
+    {{ safe_ratio('credit_account_fallback', 'won_usd') }} as pct_credit_account_fallback,
+    {{ safe_ratio('credit_unattributed', 'won_usd') }} as pct_credit_unattributed,
     {{ safe_ratio('won_fallback', 'won_opps') }} as pct_won_opps_account_fallback,
     {{ safe_ratio('won_association', 'won_opps') }} as pct_won_opps_association,
     {{ safe_ratio('touches_unmapped', 'touches_clean') }} as pct_touches_unmapped_channel,

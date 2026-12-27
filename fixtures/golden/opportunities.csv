@@ -1,0 +1,7 @@
+opp_id,account_id,opp_type,amount_usd,created_at,closed_at,is_closed,is_won
+g_opp_1,g_acc_1,new_business,10000.00,2026-06-01 00:00:00,2026-09-01 00:00:00,true,true
+g_opp_2,g_acc_2,new_business,20000.00,2026-06-01 00:00:00,2026-09-01 00:00:00,true,true
+g_opp_3,g_acc_3,new_business,50000.00,2026-06-10 00:00:00,2026-09-01 00:00:00,true,true
+g_opp_4,g_acc_4,new_business,40000.00,2026-06-10 00:00:00,2026-09-01 00:00:00,true,true
+g_opp_5,g_acc_5,new_business,30000.00,2026-06-01 00:00:00,2026-09-01 00:00:00,true,true
+g_opp_6,g_acc_6,new_business,60000.00,2026-06-01 00:00:00,2026-09-01 00:00:00,true,true

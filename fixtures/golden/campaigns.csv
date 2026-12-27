@@ -1,0 +1,7 @@
+campaign_id,name,source_type,start_date,cost_usd
+g_cmp_web,Golden Webinar,Webinar,2026-01-15,1000.00
+g_cmp_ad,Golden Ads,Advertisement,2026-01-15,2000.00
+g_cmp_email,Golden Sequence,Email,2026-01-15,300.00
+g_cmp_event,Golden Conference,Conference,2026-01-15,5000.00
+g_cmp_content,Golden Ebook,Content Syndication,2026-01-15,800.00
+g_cmp_out,Golden Outbound,Outbound,2026-01-15,0.00

@@ -1,0 +1,7 @@
+opp_id,contact_id,is_primary
+g_opp_1,g_con_1,true
+g_opp_2,g_con_2,true
+g_opp_3,g_con_3a,true
+g_opp_3,g_con_3b,false
+g_opp_5,g_con_5,true
+g_opp_6,g_con_6,true

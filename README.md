@@ -10,8 +10,8 @@ The full spec is [docs/PLAN.md](docs/PLAN.md). Attribution splits credit; it doe
 | --- | --- | --- |
 | 0 | Scaffold: package, config, dbt project, CI | done |
 | 1 | Synthetic data + canonical layer | done |
-| 2 | Rule-based models | next |
-| 3 | Dashboard (first public demo) | — |
+| 2 | Rule-based models | done |
+| 3 | Dashboard (first public demo) | next |
 | 4 | Salesforce adapter | — |
 | 5 | Write-back with approval gate | — |
 | 6 | HubSpot adapter | — |
@@ -26,6 +26,7 @@ make install   # locked environment
 make test      # ruff, pytest, rules validation, dbt parse
 make demo-data # generate synthetic CSVs and load them into data/warehouse.duckdb
 make build     # dbt build: seeds, staging, canonical, intermediate, marts + tests
+make golden    # hand-computed golden fixture through the same models
 make help      # all targets
 ```
 
@@ -44,6 +45,7 @@ config/    rules and generator settings
 mta/       Python package and `mta` CLI
 dbt/       dbt project (DuckDB target)
 tests/     pytest
+fixtures/  golden fixture: hand-computed expected shares
 docs/      spec and design notes
 ```
 

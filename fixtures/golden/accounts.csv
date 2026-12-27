@@ -1,0 +1,7 @@
+account_id,domain,name,industry,employee_band
+g_acc_1,alpha.example,Alpha Golden,Technology,51-200
+g_acc_2,bravo.example,Bravo Golden,Retail,201-1000
+g_acc_3,charlie.example,Charlie Golden,Manufacturing,1001-5000
+g_acc_4,delta.example,Delta Golden,Logistics,201-1000
+g_acc_5,echo.example,Echo Golden,Healthcare,51-200
+g_acc_6,foxtrot.example,Foxtrot Golden,Energy,5000+

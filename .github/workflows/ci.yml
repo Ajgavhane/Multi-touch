@@ -34,3 +34,5 @@ jobs:
         run: make demo-data
       - name: dbt build
         run: make build
+      - name: Golden fixture
+        run: make golden

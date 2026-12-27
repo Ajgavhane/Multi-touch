@@ -1,0 +1,15 @@
+touch_id,contact_id,lead_id,campaign_id,touch_event,touch_at,sent_at,utm_source,utm_medium,utm_campaign
+g_t11,g_con_1,,g_cmp_web,attended,2026-05-04 00:00:00,,,,
+g_t21,g_con_2,,g_cmp_ad,form_submit,2026-05-04 00:00:00,,google,cpc,golden-ads
+g_t22,g_con_2,,g_cmp_web,attended,2026-08-02 00:00:00,,,,
+g_t31,g_con_3a,,g_cmp_content,form_submit,2026-04-04 00:00:00,,,,
+g_t32,g_con_3a,,g_cmp_web,attended,2026-05-04 00:00:00,,,,
+g_t33,g_con_3b,,g_cmp_event,booth_scan,2026-06-03 00:00:00,,,,
+g_t34,g_con_3b,,g_cmp_email,replied,2026-07-03 00:00:00,2026-07-02 22:00:00,sequencer,email,golden-seq
+g_t35,g_con_3a,,g_cmp_out,meeting_held,2026-08-02 00:00:00,,,,
+g_t41,g_con_4,,g_cmp_ad,form_submit,2026-05-04 00:00:00,,linkedin,paid_social,golden-ads
+g_t42,g_con_4,,,form_submit,2026-06-03 00:00:00,,,,
+g_t51,g_con_5,,g_cmp_email,opened,2026-05-04 00:00:00,2026-05-03 20:00:00,sequencer,email,golden-seq
+g_t52,g_con_5,,g_cmp_email,clicked,2026-05-04 00:00:30,2026-05-04 00:00:00,sequencer,email,golden-seq
+g_t61,g_con_6,,g_cmp_web,attended,2026-07-03 00:00:00,,,,
+g_t62,g_con_6,,g_cmp_event,booth_scan,2026-08-02 00:00:00,,,,
