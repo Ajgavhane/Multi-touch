@@ -35,6 +35,12 @@ def _build_parser() -> argparse.ArgumentParser:
     dbt_vars = commands.add_parser("dbt-vars", help="print the --vars JSON for dbt")
     dbt_vars.add_argument("--config", type=Path, default=DEFAULT_RULES_PATH)
     dbt_vars.add_argument("--source-system", choices=SOURCE_SYSTEMS, default="synthetic")
+    dbt_vars.add_argument(
+        "--golden-expected",
+        type=Path,
+        default=None,
+        help="expected.csv of the golden fixture; enables the golden_fixture_matches test",
+    )
 
     gen = commands.add_parser("generate", help="write the synthetic dataset as CSVs")
     gen.add_argument("--config", type=Path, default=Path("config") / "generator.yml")
@@ -71,6 +77,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "rules_version": version,
                 "rules": rules,
             }
+            if args.golden_expected is not None:
+                if not args.golden_expected.is_file():
+                    return _fail(f"golden expected file not found: {args.golden_expected}")
+                payload["golden_expected"] = str(args.golden_expected.resolve())
             print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
         return 0
 

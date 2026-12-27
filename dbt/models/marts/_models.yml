@@ -1,10 +1,49 @@
 version: 2
 
 models:
+  - name: fct_attribution
+    description: >
+      One row per opportunity x touch x model (won deals; lost too if scope.include_lost).
+      touch_id 'unattributed' carries zero-touch deals and the account-fallback remainder.
+    columns:
+      - name: attribution_id
+        data_tests: [unique, not_null]
+      - name: model
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [first_touch, last_touch, linear, time_decay, u_shaped, w_shaped]
+      - name: credit_usd
+        data_tests: [not_null]
+      - name: rules_version
+        data_tests: [not_null]
+      - name: unattributed_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [zero_touch, account_fallback_remainder]
+
+  - name: agg_channel_credit
+    description: >
+      Channel x model x close month of won credit, with campaign cost booked to its start month.
+      roi is credit_usd / cost_usd (NULL without cost).
+    columns:
+      - name: channel
+        data_tests: [not_null]
+      - name: model
+        data_tests: [not_null]
+
+  - name: agg_campaign_credit
+    description: Campaign x model credit on won deals and pipeline credit on all closed deals.
+    columns:
+      - name: campaign_id
+        data_tests: [not_null]
+
   - name: dq_attribution_health
     description: >
       One row per run. pct_* columns are fractions between 0 and 1. pct_leads_unconverted is
       the share of touched leads whose touches were dropped (no converted contact, no email match).
+      Credit metrics use the linear model.
     columns:
       - name: rules_version
         data_tests: [not_null]

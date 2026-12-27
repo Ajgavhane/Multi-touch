@@ -1,0 +1,8 @@
+contact_id,account_id,email,created_at,became_lead_at
+g_con_1,g_acc_1,ana@alpha.example,2026-01-01 00:00:00,
+g_con_2,g_acc_2,ben@bravo.example,2026-01-01 00:00:00,
+g_con_3a,g_acc_3,cai@charlie.example,2026-01-01 00:00:00,2026-05-10 00:00:00
+g_con_3b,g_acc_3,cho@charlie.example,2026-01-01 00:00:00,
+g_con_4,g_acc_4,dev@delta-mail.example,2026-01-01 00:00:00,
+g_con_5,g_acc_5,eli@echo.example,2026-01-01 00:00:00,
+g_con_6,g_acc_6,fay@foxtrot.example,2026-01-01 00:00:00,

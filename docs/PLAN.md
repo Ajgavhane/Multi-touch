@@ -199,9 +199,9 @@ Contract notes (phase 1):
 | Table | Grain | Key columns |
 | --- | --- | --- |
 | `fct_attribution` | one row per opp × touch × model | opp\_id, touch\_id, model, credit\_share, credit\_usd, rules\_version |
-| `agg_channel_credit` | channel × model × close month | channel, model, month, credit\_usd, deals\_touched, cost\_usd, roi |
-| `agg_campaign_credit` | campaign × model | campaign\_id, model, credit\_usd, pipeline\_usd |
-| `dq_attribution_health` | one row per run | won\_opps, won\_usd, pct\_opps\_zero\_touch, pct\_won\_opps\_account\_fallback, pct\_won\_opps\_association, pct\_touches\_unmapped\_channel, pct\_leads\_unconverted, pct\_touches\_duplicate, pct\_touches\_internal, pct\_touches\_excluded\_event, pct\_touches\_scanner\_click; pct\_credit\_account\_fallback added in phase 2. All pct\_\* are 0–1 fractions. |
+| `agg_channel_credit` | channel × model × close month | channel, model, month, credit\_usd, deals\_touched, cost\_usd, roi. Credit is booked to the deal's close month and campaign cost to the campaign's start month, so compare ROI on totals across months; roi is NULL without cost. |
+| `agg_campaign_credit` | campaign × model | campaign\_id, model, credit\_usd (won deals), pipeline\_usd (the same shares applied to every closed in-scope deal, won and lost, at `amount_usd` until stage history is available), cost\_usd, roi |
+| `dq_attribution_health` | one row per run | won\_opps, won\_usd, pct\_opps\_zero\_touch, pct\_won\_opps\_account\_fallback, pct\_won\_opps\_association, pct\_touches\_unmapped\_channel, pct\_leads\_unconverted, pct\_touches\_duplicate, pct\_touches\_internal, pct\_touches\_excluded\_event, pct\_touches\_scanner\_click, pct\_credit\_account\_fallback, pct\_credit\_unattributed (credit metrics from the linear model). All pct\_\* are 0–1 fractions. |
 
 `rules_version` is the first 12 hex characters of a SHA-256 over the parsed, key-sorted `config/attribution_rules.yml` (so formatting and key order do not change it; `mta rules-hash` prints it), so any result can be traced to the exact rules that produced it.
 
@@ -258,7 +258,7 @@ When two milestones fall on the same touch, that touch gets both weights.
 
 - v1 attributes `opp_type = new_business` only; expansion and renewal are a config switch.
 - Contacts at domains in `seeds/internal_domains.csv` (employees, test accounts) are removed.
-- **Zero-touch deals:** a won deal with no qualifying touch gets one synthetic touch in channel `unattributed`, so credit always sums to won revenue and the gap stays visible.
+- **Zero-touch deals:** a won deal with no qualifying touch gets one synthetic touch in channel `unattributed`, so credit always sums to won revenue and the gap stays visible. In `fct_attribution` that row has `touch_id = 'unattributed'` and `unattributed_reason = 'zero_touch'`; the account-fallback remainder (R2) uses the same row with `unattributed_reason = 'account_fallback_remainder'`.
 - **Revenue basis:** closed-won `amount_usd`. A pipeline view uses the amount at creation from stage history when available.
 
 ### Default config
@@ -458,13 +458,14 @@ Three test layers guard correctness: dbt tests on the data, a golden fixture on 
 
 **Golden fixture** (`fixtures/golden/`)
 
-Five hand-built opportunities with the expected share for every rule-based model, computed by hand in `fixtures/golden/expected.csv`:
+Six hand-built opportunities with the expected share for every rule-based model, computed by hand in `fixtures/golden/expected.csv` (worked arithmetic in `fixtures/golden/README.md`; run with `make golden`):
 
 1. One touch only (every model gives it 1.0).
 2. Two touches, FT = OC (milestone collision).
 3. Five touches with LC known (standard W-shaped).
 4. Touches only through account fallback with weight 0.5 (half the amount lands on `unattributed`).
 5. A won deal with zero touches (→ `unattributed`).
+6. Every touch after opp creation (OC fallback). Added in phase 2, because the synthetic data never triggers this rule.
 
 A singular dbt test compares model output to `expected.csv` row by row.
 
