@@ -1,0 +1,14 @@
+version: 2
+
+sources:
+  - name: raw_synthetic
+    description: CSVs from `mta generate`, loaded as VARCHAR by `mta load`.
+    schema: raw_synthetic
+    tables:
+      - name: accounts
+      - name: contacts
+      - name: leads
+      - name: campaigns
+      - name: touches
+      - name: opportunities
+      - name: opp_contacts

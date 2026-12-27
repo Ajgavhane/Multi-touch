@@ -1,0 +1,26 @@
+# Touchpoint rules and model parameters. Spec: docs/PLAN.md, "Touchpoint rules".
+# Any change here changes rules_version (run `mta rules-hash`).
+version: 1
+scope:
+  opp_types: [new_business]
+  include_lost: false            # true -> also attribute pipeline on lost deals
+window:
+  lookback_days: 180
+  include_post_opp_touches: true
+identity:
+  precedence: [contact_role, association, account_fallback]
+  account_fallback_weight: 1.0   # share kept by fallback touches; 1 - weight goes to zero_touch_channel
+touch_events:
+  include: [attended, replied, clicked, form_submit, booth_scan, meeting_held, partner_registered]
+  exclude: [impression, delivered, opened, registered]
+  scanner_click_seconds: 120
+dedupe:
+  same_campaign_hours: 24
+  max_touches_per_contact_campaign: 1
+models:
+  time_decay_half_life_days: 30
+  u_shaped: { first: 0.40, opp_creation: 0.40, middle: 0.20 }
+  w_shaped: { first: 0.30, lead_creation: 0.30, opp_creation: 0.30, middle: 0.10 }
+  markov_order: 1
+  shapley_max_channels: 12
+zero_touch_channel: unattributed

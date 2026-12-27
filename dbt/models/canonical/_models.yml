@@ -1,0 +1,221 @@
+version: 2
+
+# The canonical contract (docs/PLAN.md, "Canonical data contract"). Contracts are enforced:
+# a staging model with a missing, extra or mistyped column fails the build.
+
+models:
+  - name: canon_accounts
+    config: {contract: {enforced: true}}
+    columns:
+      - name: account_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: domain
+        data_type: varchar
+      - name: name
+        data_type: varchar
+      - name: industry
+        data_type: varchar
+      - name: employee_band
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1-50', '51-200', '201-1000', '1001-5000', '5000+']
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_contacts
+    config: {contract: {enforced: true}}
+    columns:
+      - name: contact_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_type: varchar
+        description: NULL allowed; resolved by email domain in int_contacts_resolved.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('canon_accounts')
+                field: account_id
+      - name: email
+        data_type: varchar
+      - name: created_at
+        data_type: timestamp
+      - name: became_lead_at
+        data_type: timestamp
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_leads
+    description: Leads (Salesforce Lead; empty for CRMs without them). Touches on leads are re-keyed in int_touches_flagged.
+    config: {contract: {enforced: true}}
+    columns:
+      - name: lead_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: email
+        data_type: varchar
+      - name: converted_contact_id
+        data_type: varchar
+      - name: created_at
+        data_type: timestamp
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_campaigns
+    config: {contract: {enforced: true}}
+    columns:
+      - name: campaign_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: name
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_type
+        data_type: varchar
+      - name: channel
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: &channels [paid_ad, webinar, cold_email, event, content, organic, referral_partner, sales_outreach, unmapped]
+      - name: start_date
+        data_type: date
+      - name: cost_usd
+        data_type: double
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_touches
+    description: Exactly one of contact_id / lead_id is set (singular test touch_has_one_person).
+    config: {contract: {enforced: true}}
+    columns:
+      - name: touch_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: contact_id
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('canon_contacts')
+                field: contact_id
+      - name: lead_id
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('canon_leads')
+                field: lead_id
+      - name: campaign_id
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('canon_campaigns')
+                field: campaign_id
+      - name: channel
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *channels
+      - name: touch_event
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [attended, registered, replied, clicked, opened, delivered, form_submit, booth_scan, meeting_held, partner_registered, impression, call_attempted]
+      - name: touch_at
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: sent_at
+        data_type: timestamp
+        description: Send time of the email a click or reply answers; drives the scanner-click rule.
+      - name: utm_source
+        data_type: varchar
+      - name: utm_medium
+        data_type: varchar
+      - name: utm_campaign
+        data_type: varchar
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_opportunities
+    config: {contract: {enforced: true}}
+    columns:
+      - name: opp_id
+        data_type: varchar
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('canon_accounts')
+                field: account_id
+      - name: opp_type
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [new_business, expansion, renewal]
+      - name: amount_usd
+        data_type: double
+        data_tests: [not_null]
+      - name: created_at
+        data_type: timestamp
+        data_tests: [not_null]
+      - name: closed_at
+        data_type: timestamp
+      - name: is_closed
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_won
+        data_type: boolean
+        data_tests: [not_null]
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+
+  - name: canon_opp_contacts
+    description: Contact links stated by the source. Association and account fallback are added in int_opp_contacts.
+    config: {contract: {enforced: true}}
+    columns:
+      - name: opp_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('canon_opportunities')
+                field: opp_id
+      - name: contact_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('canon_contacts')
+                field: contact_id
+      - name: match_method
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [contact_role]
+      - name: is_primary
+        data_type: boolean
+        data_tests: [not_null]

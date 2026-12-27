@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: int_contacts_resolved
+    columns:
+      - name: contact_id
+        data_tests: [unique, not_null]
+      - name: account_match
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [source, email_domain]
+      - name: is_internal
+        data_tests: [not_null]
+
+  - name: int_touches_flagged
+    description: Every canonical touch with its resolved person and one boolean per rule.
+    columns:
+      - name: touch_id
+        data_tests: [unique, not_null]
+      - name: person_resolution
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [contact, converted_lead, lead_email_match, lead_unresolved]
+
+  - name: int_touches_clean
+    columns:
+      - name: touch_id
+        data_tests: [unique, not_null]
+      - name: contact_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_contacts_resolved')
+                field: contact_id
+
+  - name: int_opp_contacts
+    columns:
+      - name: opp_id
+        data_tests: [not_null]
+      - name: contact_id
+        data_tests: [not_null]
+      - name: match_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [contact_role, association, account_fallback]
+
+  - name: int_touch_to_opp
+    columns:
+      - name: opp_touch_id
+        data_tests: [unique, not_null]
+      - name: phase
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pre_opp, post_opp]

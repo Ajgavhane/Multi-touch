@@ -1,0 +1,15 @@
+source_system,match_field,match_value,channel
+*,campaign_type,Advertisement,paid_ad
+*,campaign_type,Webinar,webinar
+*,campaign_type,Email,cold_email
+*,campaign_type,Conference,event
+*,campaign_type,Trade Show,event
+*,campaign_type,Content Syndication,content
+*,campaign_type,Partners,referral_partner
+*,campaign_type,Outbound,sales_outreach
+*,utm_medium,cpc,paid_ad
+*,utm_medium,paid_social,paid_ad
+*,utm_medium,display,paid_ad
+*,utm_medium,organic,organic
+*,utm_medium,direct,organic
+*,utm_medium,referral,organic

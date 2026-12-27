@@ -1,0 +1,42 @@
+name: multi_touch
+version: "0.1.0"
+config-version: 2
+profile: multi_touch
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+log-path: logs
+clean-targets: [target, dbt_packages]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Active source adapter: synthetic | salesforce | hubspot.
+  source_system: synthetic
+  # Set by the Makefile from `mta dbt-vars`; stamped on every mart row.
+  rules_version: unset
+  # The parsed config/attribution_rules.yml, also from `mta dbt-vars`. Read with rule('a.b').
+  rules: null
+
+seeds:
+  multi_touch:
+    +schema: seeds
+
+models:
+  multi_touch:
+    staging:
+      +schema: staging
+      +materialized: view
+    canonical:
+      +schema: canonical
+      +materialized: table
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table

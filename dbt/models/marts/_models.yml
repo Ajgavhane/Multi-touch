@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: dq_attribution_health
+    description: >
+      One row per run. pct_* columns are fractions between 0 and 1. pct_leads_unconverted is
+      the share of touched leads whose touches were dropped (no converted contact, no email match).
+    columns:
+      - name: rules_version
+        data_tests: [not_null]
+      - name: won_opps
+        data_tests: [not_null]
