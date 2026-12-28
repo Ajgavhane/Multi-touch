@@ -1,8 +1,10 @@
 {{ config(severity='warn') }}
 -- Warn when inputs look unhealthy: more than 40% of won revenue credited through account
 -- fallback, more than 5% of touches in unmapped channels, or more than 10% zero-touch won deals.
+-- The levels live in macros/dq.sql.
 select *
 from {{ ref('dq_attribution_health') }}
-where pct_credit_account_fallback > 0.40
-   or pct_touches_unmapped_channel > 0.05
-   or pct_opps_zero_touch > 0.10
+where false
+{%- for column, level in dq_warn_thresholds().items() %}
+   or {{ column }} > {{ level }}
+{%- endfor %}

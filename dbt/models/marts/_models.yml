@@ -49,3 +49,18 @@ models:
         data_tests: [not_null]
       - name: won_opps
         data_tests: [not_null]
+
+  - name: rules_applied
+    description: >
+      One row: rules_version, source_system, the full validated rules file as JSON and the
+      data-quality warn levels from macros/dq.sql, so the dashboard renders parameters instead of
+      hard-coding them.
+    columns:
+      - name: rules_version
+        data_tests: [not_null, unique]
+      - name: source_system
+        data_tests: [not_null]
+      - name: rules_json
+        data_tests: [not_null]
+      - name: dq_warn_thresholds_json
+        data_tests: [not_null]

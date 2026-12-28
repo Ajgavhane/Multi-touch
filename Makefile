@@ -6,7 +6,11 @@ UV ?= uv
 SOURCE_SYSTEM ?= synthetic
 
 export DO_NOT_TRACK := 1
+# Evidence sends usage stats to Segment unless this is "no".
+export SEND_ANONYMOUS_USAGE_STATS := no
 export MTA_DUCKDB_PATH ?= $(CURDIR)/data/warehouse.duckdb
+NPM ?= npm
+DASHBOARD := dashboard
 
 DBT := $(UV) run dbt
 DBT_DIRS := --project-dir dbt --profiles-dir dbt
@@ -14,7 +18,8 @@ SYNTHETIC_DIR := data/synthetic
 # Source system, rules_version and the full validated rules file, as one JSON object.
 DBT_VARS = --vars "$$($(UV) run mta dbt-vars --source-system $(SOURCE_SYSTEM))"
 
-.PHONY: help install lint format pytest dbt-parse test generate load demo-data build golden clean
+.PHONY: help install lint format pytest dbt-parse test generate load demo-data build golden \
+	assert-synthetic dashboard-install dashboard dashboard-dev demo clean
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -61,5 +66,22 @@ golden: ## Run the golden fixture through dbt and compare with its expected.csv
 		--target-path $(GOLDEN_WORK)/target \
 		--vars "$$($(UV) run mta dbt-vars --config $(GOLDEN_DIR)/attribution_rules.yml --golden-expected $(GOLDEN_DIR)/expected.csv)"
 
-clean: ## Remove dbt artifacts and the local warehouse
-	rm -rf dbt/target dbt/logs dbt/dbt_packages data
+assert-synthetic: ## Fail unless the warehouse holds synthetic data only
+	$(UV) run mta assert-synthetic --warehouse $(MTA_DUCKDB_PATH)
+
+dashboard-install: ## Install the locked Evidence dashboard packages
+	cd $(DASHBOARD) && $(NPM) ci --no-audit --no-fund
+
+dashboard: assert-synthetic ## Extract dashboard queries and build the static site to dashboard/build
+	cd $(DASHBOARD) && $(NPM) run sources && $(NPM) run build
+
+dashboard-dev: ## Serve the dashboard locally with live reload
+	cd $(DASHBOARD) && $(NPM) run sources && $(NPM) run dev
+
+demo: ## Install, generate, load, dbt build and build the dashboard; prints the time taken
+	@start=$$(date +%s); \
+	$(MAKE) --no-print-directory install dashboard-install demo-data build dashboard; \
+	echo "make demo finished in $$(( $$(date +%s) - start ))s; site in $(DASHBOARD)/build"
+
+clean: ## Remove dbt artifacts, the local warehouse and the dashboard build
+	rm -rf dbt/target dbt/logs dbt/dbt_packages data dashboard/build dashboard/.evidence
