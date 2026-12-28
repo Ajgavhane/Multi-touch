@@ -454,7 +454,7 @@ Three test layers guard correctness: dbt tests on the data, a golden fixture on 
 | `shares_in_range` (singular) | `fct_attribution` | any share < 0 or > 1 |
 | `window_respected` (singular) | `int_touch_to_opp` | a touch outside R3’s window |
 | `no_internal_touches` (singular) | `int_touches_clean` | a contact on an internal domain |
-| `dq_thresholds` (warn) | `dq_attribution_health` | fallback share > 40%, unmapped touches > 5%, zero-touch won deals > 10% |
+| `dq_thresholds` (warn) | `dq_attribution_health` | fallback share > 40%, unmapped touches > 5%, zero-touch won deals > 10% (levels in `dbt/macros/dq.sql`, also published in `marts.rules_applied`) |
 
 **Golden fixture** (`fixtures/golden/`)
 
@@ -518,6 +518,17 @@ Start with Phase 0.
 - Python 3.11–3.13; CI on 3.12. Python `duckdb` pinned `>=1.5,<2`: Evidence's DuckDB connector uses the 1.x Node client, which cannot open files written by DuckDB 2.x (tested).
 - Accepted rule fixes: account-fallback remainder to `unattributed` (R2), time-decay half-life 30 days, OC fallback to last touch before close (R5), `u_shaped.opp_creation` key, NULL-campaign dedupe by (contact, channel) (R4), 3,000-opp ground-truth dataset for the Markov test.
 - Repo made public so CI and GitHub Pages are free.
+
+## Phase 3 notes: dashboard (Dec 28, 2026)
+
+- **Stack:** Evidence 40.1.8 with `@evidence-dev/core-components` 5.4.2 and `@evidence-dev/duckdb` 2.0.1, pinned in `dashboard/package.json` with a lockfile. Evidence's own peer dependencies (svelte 4.2.19, vite 5.4.21, typescript 5.4.2, and others) are pinned as devDependencies: without them npm 10 resolves TypeScript 7 and refuses the install.
+- **Data flow:** `dashboard/sources/warehouse/*.sql` run against `data/warehouse.duckdb` (read-only) at build time; Evidence stores the results as parquet and the pages query them in the browser with DuckDB-WASM. Only aggregates leave the warehouse: no person-level rows, emails or names are in any source query.
+- **Rules on the site:** the new one-row `marts.rules_applied` holds `rules_version`, `source_system`, the validated rules as JSON and the data-quality warn levels. The methodology and data-quality pages build every parameter they show from it, so a config change can't leave stale numbers on the site (checked: `lookback_days: 90` and half-life 14 render as 90 and 14 with a new hash).
+- **Publish guard:** `mta assert-synthetic` refuses the build unless the only `raw_*` schema is `raw_synthetic`, every canonical row has `source_system = 'synthetic'`, and the health mart was built from synthetic data. `make dashboard` runs it first, and the Pages workflow builds through `make demo`, so real CRM data cannot reach the public site.
+- **Deploy:** `.github/workflows/pages.yml` runs on push to `main`, builds from freshly generated synthetic data and deploys `dashboard/build` with `actions/deploy-pages`. Base path `/Multi-touch` (`evidence.config.yaml`); the site is `https://ajgavhane.github.io/Multi-touch/`.
+- **Network needs:** the source step downloads DuckDB-WASM's parquet extension from `extensions.duckdb.org` at run time. GitHub Actions reaches it directly. Behind an HTTPS proxy, Node must be told to use it (`NODE_USE_ENV_PROXY=1`, Node 22.21+), otherwise the step hangs at "Processing". Evidence's usage telemetry (Segment) is off via `SEND_ANONYMOUS_USAGE_STATS=no`, exported by the Makefile.
+- **Gate:** `make demo` from a clean checkout (both installs, generate, load, dbt build, guard, dashboard) took 68 s here.
+- **Campaign names** can repeat (same channel, topic and quarter), so the campaign table shows the ID too. Campaign start dates are each campaign's first touch, which is why they run back to January 2025.
 
 ## Open decisions
 

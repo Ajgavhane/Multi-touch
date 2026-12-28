@@ -1,0 +1,5 @@
+name: warehouse
+type: duckdb
+options:
+  # Relative to this folder: <repo>/data/warehouse.duckdb, built by `make demo-data build`.
+  filename: ../../../data/warehouse.duckdb

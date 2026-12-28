@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 from helpers import ROOT, dbt_build, query
 
+from mta.config import load_rules
 from mta.generator import generate
 from mta.generator.settings import load_settings
 from mta.load import load_synthetic
@@ -140,3 +142,12 @@ def test_channel_and_campaign_aggregates_match_the_fact_table(run: dict) -> None
     for r in campaign:
         assert r["agg"] == pytest.approx(r["fact"], rel=1e-9)
         assert r["pipeline_covers_won"]
+
+
+def test_rules_applied_matches_config(run: dict) -> None:
+    rows = query(run["warehouse"], "select * from marts.rules_applied")
+    assert len(rows) == 1
+    assert rows[0]["rules_version"] == run["rules_version"]
+    assert rows[0]["source_system"] == "synthetic"
+    rules = load_rules(ROOT / "config" / "attribution_rules.yml")
+    assert json.loads(rows[0]["rules_json"]) == rules

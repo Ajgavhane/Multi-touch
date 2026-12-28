@@ -50,6 +50,12 @@ def _build_parser() -> argparse.ArgumentParser:
     load.add_argument("--source", choices=("synthetic",), default="synthetic")
     load.add_argument("--input", type=Path, default=DEFAULT_SYNTHETIC_DIR)
     load.add_argument("--warehouse", type=Path, default=None)
+
+    guard = commands.add_parser(
+        "assert-synthetic",
+        help="fail unless the warehouse holds synthetic data only (run before publishing)",
+    )
+    guard.add_argument("--warehouse", type=Path, default=None)
     return parser
 
 
@@ -97,9 +103,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"wrote {args.out}: {counts}; win rate {summary['realized_win_rate']:.1%}")
         return 0
 
+    warehouse = args.warehouse or _default_warehouse()
+
+    if args.command == "assert-synthetic":
+        from mta.publish_guard import PublishGuardError, assert_synthetic
+
+        try:
+            counts = assert_synthetic(warehouse)
+        except PublishGuardError as exc:
+            return _fail(str(exc))
+        print(f"ok: {warehouse} holds synthetic data only ({sum(counts.values())} canonical rows)")
+        return 0
+
     from mta.load import LoadError, load_synthetic
 
-    warehouse = args.warehouse or _default_warehouse()
     try:
         counts = load_synthetic(args.input, warehouse)
     except LoadError as exc:
